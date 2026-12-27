@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EqI2quhCXoos33K42Gmcu1kXF759fTQVv46W1ORoSpA='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>InTron · 离线加密</title>
+<style>
+
+*{box-sizing:border-box}
+ [hidden]{display:none!important}
+
+:root{--ink:#152238;--blue:#305eea;--weak:#63718a;--line:#e1e6ef;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f5f7fb}
+
+body,h1,h2,p{margin:0}
+button,input{font:inherit;color:inherit}
+button,a{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button{border:none;background:transparent;padding:0}
+button:focus-visible,a:focus-visible{outline:3px solid #8cb5ff;outline-offset:2px}
+a{color:inherit;text-decoration:none}
+svg{width:20px;height:20px;flex:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;fill:none;display:block}
+
+.wrap{width:min(1140px,91%);margin:auto}
+.line,.brand,.row,.caption,.controls,.search,.tabs,header .wrap,.side,.tag,.logo,.icon,.primary,.open,.note{display:flex;align-items:center}
+
+header{background:#fff;border-bottom:1px solid var(--line)}
+header .wrap{height:76px;justify-content:space-between}
+.brand{gap:10px;font:750 25px/1 Arial,sans-serif;letter-spacing:-1px}
+.brand svg{width:35px;height:38px;stroke:none}
+.brand b{font-weight:700;color:var(--blue)}
+.wrap{max-width:980px}
+main.wrap{padding:34px 0}
+h1{font-size:28px;margin:0 0 7px}
+p{font-size:15px;color:#596984;line-height:1.75}
+.grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:20px;margin-top:23px}
+section{min-width:0;padding:24px;background:white;border-radius:18px;border:1px solid var(--line)}
+h2{font-size:18px;margin-bottom:14px}
+label{display:block;font-size:14px;font-weight:550}
+input:not([type=checkbox]),textarea{width:100%;padding:11px 12px;margin:6px 0 14px;background:#fcfdff;border:1px solid #d6dfed;border-radius:9px;font-size:16px;line-height:1.4}
+input:focus,textarea:focus{outline:2px solid #819bff;outline-offset:1px}
+textarea{font:14px/1.64 ui-monospace,Consolas,monospace;color:var(--ink);padding:15px;resize:vertical;overflow-wrap:anywhere;min-height:205px;white-space:pre-wrap}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+button.primary{background:#305eea;color:white;display:flex;justify-content:center;align-items:center;font-size:16px;border-radius:10px;padding:12px 16px;min-height:45px;width:100%;font-weight:550}
+button.primary:hover{background:#2349ca}
+button:disabled{opacity:.52;cursor:default}
+#clear{flex:none;color:#486188;padding:10px 12px}
+#clear:hover{color:var(--blue)}
+.actions,.label{display:flex;align-items:center;gap:10px}
+.label{justify-content:space-between}
+#privacy{margin:7px 0 16px;font-size:14px}
+#privacy.warn,#result.error,#blocked{color:#ad411c}
+#result{color:#167856;font-size:14px;line-height:1.6;margin:0 0 9px}
+input[type=checkbox]{width:17px;height:17px;accent-color:var(--blue);vertical-align:middle;margin:0 5px 2px 0}
+#display{color:#305eea;font-size:14px;font-weight:500}
+hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+ol{font-size:15px;line-height:1.85;padding-left:1.4em;color:#52637b;margin:0}
+li+li{margin-top:10px}
+code{font:14px monospace;color:#224fbc;overflow-wrap:anywhere}
+#blocked{margin-top:18px}
+@media(max-width:780px){.grid,.split{grid-template-columns:1fr}.split{gap:0}section{padding:20px}main.wrap{padding:21px 0}.brand{font-size:22px}header .wrap{height:64px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 40 43" aria-hidden="true"><path fill="#305eea" d="M20 1 38 10v14c0 7-10 15-18 18C12 39 2 31 2 24V10Z"/><path fill="#73d0ff" d="M20 1 38 10l-18 9-18-9Z"/><path fill="#1944c4" d="M20 19v23C28 39 38 31 38 24V10Z"/><path fill="#fff" d="M18 22a5 5 0 1 1 4 0l1.4 8h-6.8Z"/></svg><span>In<b>Tron</b></span></div><span class="tag">本地工具 · 离线使用</span></div></header>
+<main class="wrap">
+<h1>生成加密配置</h1>
+<p>每次生成一条记录。所有记录使用同一个主密码，解锁时只需输入一次。</p>
+<p id="blocked" role="alert">请下载此文件，使用支持 Web Crypto 的浏览器在本地打开并启用 JavaScript。</p>
+<div class="grid" hidden>
+<section>
+<h2>网站信息</h2>
+<div class="split">
+<label>网站名称<input id="name" placeholder="例如，集团邮箱" autocomplete="off" maxlength="96"></label>
+<label>分类<input id="category" placeholder="例如，集团办公" maxlength="64" autocomplete="off"></label>
+</div>
+<label>登录网址<input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" maxlength="2048"></label>
+<label>账号<input id="user" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="512"></label>
+<div class="label"><label for="password">网站密码</label><button id="display">显示</button></div>
+<input id="password" type="password" autocomplete="new-password" spellcheck="false" maxlength="2048">
+<div class="split">
+<label>主密码<input id="master" type="password" autocomplete="new-password" placeholder="至少 16 个字符" maxlength="1024"></label>
+<label>确认主密码<input id="repeat" type="password" autocomplete="new-password" placeholder="再次输入" maxlength="1024"></label>
+</div>
+<label><input type="checkbox" id="private" checked>同时加密网站名称、网址和分类</label>
+<p id="privacy">仅输出密文。请使用独立的随机长口令，妥善离线备份。</p>
+<div id="result" role="status"></div>
+<div class="actions"><button id="make" class="primary">生成加密配置</button><button id="clear">全部清空</button></div>
+</section>
+<section>
+<h2>YAML 配置</h2>
+<textarea id="output" aria-label="加密后的 YAML 配置" rows="11" readonly spellcheck="false" placeholder="生成后，在这里复制整条配置。"></textarea>
+<button class="primary" id="copy" disabled>复制配置</button>
+<hr>
+<h2>如何更新密码本</h2>
+<ol>
+<li>将整段内容粘贴到 <code>_data/passwords.yml</code>。新增时另起一行，修改时替换原条目，删除时移除整条记录。点击账号卡片上的「#」可复制定位码，在配置文件中搜索。</li>
+<li>提交并推送到 <code>master</code>，等自动构建和发布完成。</li>
+<li>打开“我的密码本”，用刚才的主密码解锁。若更换主密码，需要重新生成每条记录。</li>
+</ol>
+<hr>
+<p>Git 历史会保留旧密文。请勿提交明文、主密码或截图。仅在获得单位许可后处理工作账号。</p>
+</section>
+</div>
+</main>
+<script>
+'use strict';
+(() => {
+const utf8 = new TextEncoder();
+const aad = utf8.encode('InTron/credentials/v1');
+function parseSite(value) {
+  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value))
+    throw Error('请填写完整的 HTTPS 网址');
+  let site;
+  try { site = new URL(value); } catch { throw Error('网址格式不正确'); }
+  if (site.username || site.password) throw Error('网址中不能包含账号或密码');
+  return site;
+}
+async function keyFor(master, salt, usage) {
+  const material = await crypto.subtle.importKey('raw', utf8.encode(master),
+    'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({
+    name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000
+  }, material, {name: 'AES-GCM', length: 256}, false, [usage]);
+}
+const encode = bytes => btoa(String.fromCharCode(...bytes));
+async function generate(data, master, conceal) {
+  const {name, url, category, user, password} = data;
+  if (!name || !category || !user.trim() || !password) throw Error('请填写网站名称、分类、账号和网站密码。');
+  const site = parseSite(url);
+  if (Array.from(master).length < 16 || !master.trim()) throw Error('主密码至少 16 个字符，建议使用独立随机长口令。');
+  if (master === password) throw Error('请使用与网站密码不同的主密码。');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await keyFor(master,salt,'encrypt');
+  const payload = {user,password,origin:site.origin};
+  if (conceal) payload.site = {name,url,category};
+  const encrypted = await crypto.subtle.encrypt(
+    {name:'AES-GCM',iv,additionalData:aad}, key, utf8.encode(JSON.stringify(payload)));
+  const credentials = 'ENC[v1.' + [salt,iv,new Uint8Array(encrypted)].map(encode).join('.') + ']';
+  const fields = conceal ? {credentials} : {name,url,category,credentials};
+  // Double quoted scalars preserve punctuation and YAML-looking strings.
+  return Object.entries(fields).map(([key,value],i) => (i ? '  ' : '- ')+key+': '+
+    JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g,
+      ch => '\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'))).join('\n')+'\n';
+}
+
+const $ = id => document.getElementById(id);
+if (location.protocol !== 'file:' || !window.crypto?.subtle || window.top !== window.self) return;
+$('blocked').hidden = true;
+document.querySelector('.grid').hidden = false;
+const fields = [...document.querySelectorAll('input')];
+let generation = 0, timer;
+function say(text,failed=false) {
+  $('result').textContent = text;
+  $('result').classList.toggle('error',failed);
+}
+function mask() {
+  $('password').type = 'password';
+  $('display').textContent = '显示';
+}
+function reset() {
+  ++generation;
+  clearTimeout(timer);
+  for (const field of fields) if (field.type !== 'checkbox') field.value = '';
+  $('private').checked = true;
+  mask();
+  refresh();
+}
+function refresh() {
+  ++generation;
+  $('make').disabled = false;
+  $('make').textContent = '生成加密配置';
+  $('output').value = '';
+  $('copy').disabled = true;
+  say('');
+  $('privacy').classList.toggle('warn',!$('private').checked);
+  $('privacy').textContent = $('private').checked ?
+    '仅输出密文。请使用独立的随机长口令，妥善离线备份。' :
+    '名称、网址和分类将公开。请勿填写内部地址、带令牌的链接或其他敏感信息。';
+}
+fields.forEach(f => f.addEventListener('input',refresh));
+$('clear').onclick = reset;
+$('display').onclick = () => {
+  if ($('password').type === 'text') return mask();
+  $('password').type = 'text';
+  $('display').textContent = '隐藏';
+  setTimeout(mask,15000);
+};
+$('make').onclick = async () => {
+  refresh();
+  const attempt = generation;
+  if ($('master').value !== $('repeat').value) return say('两次主密码不一致。',true);
+  $('make').disabled = true;
+  $('make').textContent = '正在本机加密…';
+  try {
+    const data = {name:$('name').value.trim(),url:$('url').value.trim(),category:$('category').value.trim(),
+      user:$('user').value,password:$('password').value};
+    const result = await generate(data,$('master').value,$('private').checked);
+    if (attempt !== generation) return;
+    $('output').value = result;
+    $('copy').disabled = false;
+    $('password').value = $('master').value = $('repeat').value = '';
+    mask();
+    say('配置已生成，密码输入框已清空。');
+  } catch (e) {
+    if (attempt === generation) say(e instanceof DOMException ? '加密失败，请更换浏览器重试。' : e.message,true);
+  } finally {
+    if (attempt === generation) {
+      $('make').disabled = false;
+      $('make').textContent = '生成加密配置';
+    }
+  }
+};
+$('copy').onclick = async () => {
+  let ok = false;
+  try { await navigator.clipboard.writeText($('output').value); ok = true; }
+  catch {
+    $('output').focus();
+    $('output').select();
+    try { ok = document.execCommand('copy'); } catch {}
+  }
+  say(ok ? '已复制，请粘贴到 passwords.yml。' : '已选中配置，请手动复制。', !ok);
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden) mask(); });
+window.addEventListener('pagehide',reset);
+for (const event of ['input','pointerdown','keydown']) {
+  document.addEventListener(event,() => { clearTimeout(timer); timer = setTimeout(reset,300000); });
+}
+reset();
+})();
+</script>
+</body>
+</html>

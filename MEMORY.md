@@ -8,3 +8,9 @@ published: false
 关于页搜索框通过 `https://proxyweb.intron.store/intron/<协议>/<目标地址>` 跳转。用户确认 HTTPS 地址使用 `https/github.com/zy19970` 这样的路径，显式输入 HTTP 时使用 `/intron/http/`，不带协议时默认 HTTPS。搜索框在 Enter 时跳转，地址中的端口、子路径、查询参数和片段按原样传给浏览器。
 
 会话记录见 [网址代理跳转格式修复](memory/sessions/2026-11-17-proxy-navigation.md)，最后归档为第 2 轮。
+
+## 只读密码本
+
+导航侧栏链接到 `password.html`，只读页从 `_data/passwords.yml` 读取逐条加密的配置。只在本地用 `_tools/encrypt.html` 生成配置，所有增删改均通过 Git 提交及原有 Jekyll 工作流完成。不保存主密码或可解密的哈希，不接入额外存储。默认同时加密网站信息。初始化不包含用户数据。使用说明见 [_tools/README.md](_tools/README.md)，兼容性测试为 `node _tests/vault.mjs`。
+
+最近会话见 [只读密码本](memory/sessions/2026-12-27-vault.md)，归档至实施第 1 轮。

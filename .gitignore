@@ -5,3 +5,7 @@ _site
 vendor
 .DS_Store
 **/.DS_Store
+
+# Keep plaintext scratch files outside this public site.
+passwords.local.*
+passwords.plain.*

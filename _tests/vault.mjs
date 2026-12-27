@@ -18,6 +18,14 @@ const generate = load(script, 'const $ = id', 'generate');
 const decode = load(script, 'const $ = id', 'decode');
 const extract = load(script, 'const $ = id', 'extract');
 const openRow = load(reader, 'const $ = q', 'openRow');
+const parseSite = load(reader, 'const $ = q', 'parseSite');
+for (const url of ['http://192.0.2.1:8080/app?q=1#login','http://intranet/','http://[::1]:8080/','https://example.org/'])
+  assert.equal(parseSite(url).href,url);
+assert.equal(parseSite('HTTP://example.org').protocol,'http:');
+for (const url of ['http://','http:///app','http://example.org:99999','//example.org','ftp://example.org',
+  'data:text/html,abc','javascript:void(0)','http://user:pw@example.org','https://user@example.org',
+  'http://example.org\\@other.example','http://ex ample.org','http://exam\nple.org'])
+  assert.throws(()=>parseSite(url));
 const recordText = load(reader, 'const $ = q', 'recordText');
 const secret = randomUUID();
 const data = {name:'研究 # <&>',category:'办公',url:'https://example.org/test?a=1&b=2'};
@@ -38,7 +46,8 @@ const missing = await openRow({credentials:token},secret);
 assert.equal(recordText(missing).split('\n')[1], '网址：');
 const custom = await openRow({...row,url:'http://example.org:8080/办事?x=1&y=2#section'},secret);
 assert.equal(recordText(custom).split('\n')[1], '网址：http://example.org:8080/办事?x=1&y=2#section');
-assert.equal(custom.canOpen,false);
+assert.equal(custom.canOpen,true);
+assert.equal(custom.site.href,encodeURI(custom.url));
 assert.equal(opened.name,data.name);
 assert.equal(opened.user,account);
 assert.equal(opened.password,pw);
@@ -73,6 +82,7 @@ for (const conceal of [true,false]) {
   assert.equal(recordText(item),expected);
   assert.ok(item.canOpen && item.name===data.name && item.password===pw);
   if (!conceal) assert.equal((await openRow({...old,url:'https://other.example/'},secret)).canOpen,false);
+  if (!conceal) assert.equal((await openRow({...old,url:'http://example.org/'},secret)).canOpen,false);
   const decoded = (await decode(credentials,secret)).payload;
   const replacement = await generate(decoded.user,'new-'+decoded.password,secret);
   assert.equal((await openRow({...data,credentials:replacement},secret)).password,'new-'+pw);

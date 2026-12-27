@@ -1,8 +1,8 @@
 'use strict';
 (() => {
 function parseSite(value) {
-  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value))
-    throw Error('请填写完整的 HTTPS 网址');
+  if (typeof value !== 'string' || !/^https?:\/\/[^/?#]/i.test(value) || /[\s\\\u0000-\u001f\u007f]/.test(value))
+    throw Error('请填写完整的 HTTP 或 HTTPS 网址');
   let site;
   try { site = new URL(value); } catch { throw Error('网址格式不正确'); }
   if (site.username || site.password) throw Error('网址中不能包含账号或密码');
@@ -126,7 +126,15 @@ function makeCard(item, index) {
   else { logo.textContent = Array.from(name)[0]; logo.classList.add('letter'); }
   card.querySelector('h2').textContent = name;
   card.querySelector('h2').title = name;
-  card.querySelector('p').textContent = canOpen ? site.host : site ? '旧版域名已更改，跳转已停用' : '请配置 HTTPS 网址';
+  const address = card.querySelector('p');
+  const http = canOpen && site.protocol === 'http:';
+  address.textContent = canOpen ? site.host : site ? '旧版地址已更改，跳转已停用' : '请配置 HTTP 或 HTTPS 网址';
+  if (http) {
+    const label = document.createElement('span');
+    label.className = 'http-warning';
+    label.textContent = 'HTTP 未加密';
+    address.prepend(label);
+  }
   card.querySelector('.value').textContent = user;
   const locate = document.createElement('button');
   locate.className = 'icon locator';
@@ -138,7 +146,7 @@ function makeCard(item, index) {
     const link = document.createElement('a');
     link.href = site.href;
     link.className = 'open';
-    link.title = '访问 '+site.host;
+    link.title = '访问 '+site.host+(http ? '（HTTP 未加密）' : '');
     link.setAttribute('aria-label',link.title);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';

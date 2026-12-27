@@ -22,7 +22,12 @@ const parseSite = load(reader, 'const $ = q', 'parseSite');
 for (const url of ['http://192.0.2.1:8080/app?q=1#login','http://intranet/','http://[::1]:8080/','https://example.org/'])
   assert.equal(parseSite(url).href,url);
 assert.equal(parseSite('HTTP://example.org').protocol,'http:');
-for (const url of ['http://','http:///app','http://example.org:99999','//example.org','ftp://example.org',
+for (const url of ['example.org','//example.org','oa:8443/login','192.0.2.1:8080/app?q=1#login',
+  'intranet','[::1]:8443/app','例子.测试/登录','example.org/path?next=http://other.example/'])
+  assert.equal(parseSite(url).href,new URL('https://' + url.replace(/^\/\//,'')).href);
+for (const url of ['http://','http:///app','http://example.org:99999','ftp://example.org',
+  '',null,'./login','../login','/login','///example.org','?query','#login','example.org:abc','example.org:99999',
+  'user:pw@example.org','mailto:user@example.org','file:///tmp/test','https:/example.org',
   'data:text/html,abc','javascript:void(0)','http://user:pw@example.org','https://user@example.org',
   'http://example.org\\@other.example','http://ex ample.org','http://exam\nple.org'])
   assert.throws(()=>parseSite(url));
@@ -48,6 +53,10 @@ const custom = await openRow({...row,url:'http://example.org:8080/办事?x=1&y=2
 assert.equal(recordText(custom).split('\n')[1], '网址：http://example.org:8080/办事?x=1&y=2#section');
 assert.equal(custom.canOpen,true);
 assert.equal(custom.site.href,encodeURI(custom.url));
+const bare = await openRow({...row,url:'oa.example.org:8443/登录?x=1#top'},secret);
+assert.equal(bare.canOpen,true);
+assert.equal(bare.site.href,encodeURI('https://' + bare.url));
+assert.equal(recordText(bare).split('\n')[1], '网址：oa.example.org:8443/登录?x=1#top');
 assert.equal(opened.name,data.name);
 assert.equal(opened.user,account);
 assert.equal(opened.password,pw);

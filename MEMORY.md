@@ -14,3 +14,5 @@ published: false
 导航侧栏链接到 `password.html`，只读页从 `_data/passwords.yml` 读取逐条加密的配置。只在本地用 `_tools/encrypt.html` 生成配置，所有增删改均通过 Git 提交及原有 Jekyll 工作流完成。不保存主密码或可解密的哈希，不接入额外存储。默认同时加密网站信息。初始化不包含用户数据。使用说明见 [_tools/README.md](_tools/README.md)，兼容性测试为 `node _tests/vault.mjs`。
 
 最近会话见 [只读密码本](memory/sessions/2026-12-27-vault.md)，归档至实施第 1 轮。
+
+空配置在当前构建环境中可能解析为 false，模板显式输出空数组。保留 `_data/passwords.yml` 的注释即可，无需样例记录。

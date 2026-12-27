@@ -1,7 +1,5 @@
 'use strict';
 (() => {
-const utf8 = new TextEncoder();
-const aad = utf8.encode('InTron/credentials/v1');
 function parseSite(value) {
   if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value))
     throw Error('请填写完整的 HTTPS 网址');
@@ -10,6 +8,7 @@ function parseSite(value) {
   if (site.username || site.password) throw Error('网址中不能包含账号或密码');
   return site;
 }
+const utf8 = new TextEncoder();
 async function keyFor(master, salt, usage) {
   const material = await crypto.subtle.importKey('raw', utf8.encode(master),
     'PBKDF2', false, ['deriveKey']);
@@ -17,24 +16,35 @@ async function keyFor(master, salt, usage) {
     name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000
   }, material, {name: 'AES-GCM', length: 256}, false, [usage]);
 }
-async function openRow(row, master) {
-  const value = row?.credentials;
+function aad(version) {
+  return utf8.encode('InTron/credentials/' + version);
+}
+async function decode(value, master) {
   const match = typeof value === 'string' && value.length < 65536 &&
-    /^ENC\[v1\.([A-Za-z0-9+/]{22}==)\.([A-Za-z0-9+/]{16})\.([A-Za-z0-9+/]+={0,2})\]$/.exec(value);
-  if (!match) throw Error('记录格式错误');
-  const [salt, iv, ciphertext] = match.slice(1).map(part =>
+    /^ENC\[(v[12])\.([A-Za-z0-9+/]{22}==)\.([A-Za-z0-9+/]{16})\.([A-Za-z0-9+/]+={0,2})\]$/.exec(value);
+  if (!match) throw Error('密文格式不正确，请复制完整的 ENC[…]。');
+  const [salt, iv, ciphertext] = match.slice(2).map(part =>
     Uint8Array.from(atob(part), c => c.charCodeAt(0)));
   const key = await keyFor(master, salt, 'decrypt');
   const plain = await crypto.subtle.decrypt(
-    {name: 'AES-GCM', iv, additionalData: aad}, key, ciphertext);
+    {name: 'AES-GCM', iv, additionalData: aad(match[1])}, key, ciphertext);
   const payload = JSON.parse(new TextDecoder().decode(plain));
-  const {name, url, category} = payload.site ?? row;
-  const {user, password} = payload;
-  if (![name, url, category, user, password].every(v => typeof v === 'string' && v.length))
-    throw Error('记录缺少字段');
-  const site = parseSite(url);
-  // An edited public host must not silently redirect a credential to another origin.
-  return {name, site, category, user, password, locator: match[1].slice(0,12), verified: site.origin === payload.origin};
+  if (![payload.user,payload.password].every(v => typeof v === 'string' && v.length))
+    throw Error('密文中缺少账号或网站密码。');
+  return {payload, version: match[1], locator: match[2].slice(0,12)};
+}
+
+async function openRow(row, master) {
+  const {payload, version, locator} = await decode(row?.credentials, master);
+  const meta = version === 'v1' && payload.site ? payload.site : row;
+  const {user,password} = payload;
+  let site = null;
+  try { site = parseSite(meta.url); } catch { /* Keep credentials readable without a valid link. */ }
+  const name = String(meta.name ?? '').trim() || site?.host || '未命名网站';
+  const category = String(meta.category ?? '').trim() || '未分类';
+  // v1 bound a site's origin. v2 metadata is intentionally editable and public.
+  const canOpen = !!site && (version === 'v2' || site.origin === payload.origin);
+  return {name, site, category, user, password, locator, canOpen};
 }
 
 const $ = q => document.querySelector(q);
@@ -87,11 +97,11 @@ function mask(b) {
 }
 function maskAll() { for (const b of visible.keys()) mask(b); }
 function makeCard(item, index) {
-  const {name, site, user, verified} = item;
+  const {name, site, user, canOpen} = item;
   const hosts = ['mail.bgrimm.com','oa.bgrimm.cn','gsc.bgrimm.cn','scholar.google.com',
     'cn.overleaf.com','www.researchgate.net','github.com','gitee.com','dash.cloudflare.com'];
   const colors = ['#307bef','#7861df','#ed8d23','#3976d4','#18a370','#0ba3aa','#25344a','#df4655','#f28127'];
-  const i = hosts.indexOf(site.hostname);
+  const i = hosts.indexOf(site?.hostname);
   const color = colors[i < 0 ? index % colors.length : i];
   const card = document.createElement('article');
   card.dataset.i = index;
@@ -108,7 +118,7 @@ function makeCard(item, index) {
   else { logo.textContent = Array.from(name)[0]; logo.classList.add('letter'); }
   card.querySelector('h2').textContent = name;
   card.querySelector('h2').title = name;
-  card.querySelector('p').textContent = verified ? site.host : '域名已更改，已停用跳转';
+  card.querySelector('p').textContent = canOpen ? site.host : site ? '旧版域名已更改，跳转已停用' : '请配置 HTTPS 网址';
   card.querySelector('.value').textContent = user;
   const locate = document.createElement('button');
   locate.className = 'icon locator';
@@ -116,7 +126,7 @@ function makeCard(item, index) {
   locate.setAttribute('aria-label',locate.title);
   locate.innerHTML = icon('hash');
   card.querySelector('.caption').append(locate);
-  if (verified) {
+  if (canOpen) {
     const link = document.createElement('a');
     link.href = site.href;
     link.className = 'open';
@@ -132,7 +142,7 @@ function makeCard(item, index) {
 function render() {
   maskAll();
   const q = query.value.trim().toLowerCase();
-  const matches = items.filter(x => [x.name,x.site.host,x.user,x.category]
+  const matches = items.filter(x => [x.name,x.site?.host ?? '',x.user,x.category]
     .some(v => v.toLowerCase().includes(q)));
   const result = matches.filter(x => current === null || current === x.category);
   $('.tabs').querySelectorAll('button').forEach(b => {

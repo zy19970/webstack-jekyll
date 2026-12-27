@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EqI2quhCXoos33K42Gmcu1kXF759fTQVv46W1ORoSpA='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; object-src 'none'">
-<title>InTron · 离线加密</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-/AOE8lQn9VOMiG3x3t7GI7pA9uXNju0slAjI36QhDJ4='; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>InTron · 账号密码加解密</title>
 <style>
 
 *{box-sizing:border-box}
@@ -38,7 +38,7 @@ h2{font-size:18px;margin-bottom:14px}
 label{display:block;font-size:14px;font-weight:550}
 input:not([type=checkbox]),textarea{width:100%;padding:11px 12px;margin:6px 0 14px;background:#fcfdff;border:1px solid #d6dfed;border-radius:9px;font-size:16px;line-height:1.4}
 input:focus,textarea:focus{outline:2px solid #819bff;outline-offset:1px}
-textarea{font:14px/1.64 ui-monospace,Consolas,monospace;color:var(--ink);padding:15px;resize:vertical;overflow-wrap:anywhere;min-height:205px;white-space:pre-wrap}
+textarea{font:14px/1.64 ui-monospace,Consolas,monospace;color:var(--ink);padding:15px;resize:vertical;overflow-wrap:anywhere;min-height:120px;white-space:pre-wrap}
 .split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 button.primary{background:#305eea;color:white;display:flex;justify-content:center;align-items:center;font-size:16px;border-radius:10px;padding:12px 16px;min-height:45px;width:100%;font-weight:550}
 button.primary:hover{background:#2349ca}
@@ -58,63 +58,88 @@ li+li{margin-top:10px}
 code{font:14px monospace;color:#224fbc;overflow-wrap:anywhere}
 #blocked{margin-top:18px}
 @media(max-width:780px){.grid,.split{grid-template-columns:1fr}.split{gap:0}section{padding:20px}main.wrap{padding:21px 0}.brand{font-size:22px}header .wrap{height:64px}h1{font-size:24px}}
+
+.switch{display:flex;gap:4px;background:#e8edf6;padding:4px;border-radius:12px;margin-bottom:20px}
+.switch button{flex:1;border-radius:9px;padding:10px;font-weight:550;color:#546582;font-size:15px}
+.switch button[aria-pressed=true]{color:#2757dc;background:white;box-shadow:0 1px 4px #2144771a}
+button.secondary{background:#edf2ff;color:#2854c9;padding:10px 14px;border-radius:9px;font-size:15px}
+button.secondary:not(:disabled):hover{background:#e1eaff}
+.actions>*{flex:1}.actions{flex-wrap:wrap}
+#clear{padding:0;color:#345ab7;font-size:14px}
+#continue{font-size:14px;color:#305eea;margin-top:15px}
+#legacy{color:#93550e;margin:12px 0;overflow-wrap:anywhere;white-space:pre-wrap}
+#confirmed{background:#ecf8f2;color:#166b4c;padding:10px 12px;border-radius:9px;font-size:14px;margin:0 0 16px}
+#output{min-height:150px}
+#hint{font-size:14px;margin-bottom:15px}
+#copymsg{font-size:14px;margin-top:10px;color:#196948}
+#result{margin-top:10px}
+pre{background:#f4f7fc;border-radius:10px;padding:14px;margin-bottom:10px;font-size:14px;overflow:auto;color:#324a6e;line-height:1.75}
+footer{margin-top:18px;color:var(--weak);font-size:14px;line-height:1.8}
+#editor{margin-top:6px}
+#display{padding:3px 5px}
+.label h2{margin:0}
+.label{margin-bottom:8px}
 </style>
 </head>
 <body>
 <header><div class="wrap"><div class="brand"><svg viewBox="0 0 40 43" aria-hidden="true"><path fill="#305eea" d="M20 1 38 10v14c0 7-10 15-18 18C12 39 2 31 2 24V10Z"/><path fill="#73d0ff" d="M20 1 38 10l-18 9-18-9Z"/><path fill="#1944c4" d="M20 19v23C28 39 38 31 38 24V10Z"/><path fill="#fff" d="M18 22a5 5 0 1 1 4 0l1.4 8h-6.8Z"/></svg><span>In<b>Tron</b></span></div><span class="tag">本地工具 · 离线使用</span></div></header>
 <main class="wrap">
-<h1>生成加密配置</h1>
-<p>每次生成一条记录。所有记录使用同一个主密码，解锁时只需输入一次。</p>
-<p id="blocked" role="alert">请下载此文件，使用支持 Web Crypto 的浏览器在本地打开并启用 JavaScript。</p>
+<h1>账号与密码</h1>
+<p>只加密账号和网站密码。网站名称、网址和分类直接在 YAML 中填写，提交后会公开。</p>
+<p id="blocked" role="alert">请先解压，用浏览器打开本地 HTML 文件。需要启用 JavaScript 和 Web Crypto。</p>
 <div class="grid" hidden>
 <section>
-<h2>网站信息</h2>
-<div class="split">
-<label>网站名称<input id="name" placeholder="例如，集团邮箱" autocomplete="off" maxlength="96"></label>
-<label>分类<input id="category" placeholder="例如，集团办公" maxlength="64" autocomplete="off"></label>
+<div class="switch" role="group" aria-label="操作方式">
+  <button id="new" aria-pressed="true">新增账号</button>
+  <button id="edit" aria-pressed="false">解密修改</button>
 </div>
-<label>登录网址<input id="url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://" maxlength="2048"></label>
-<label>账号<input id="user" autocomplete="off" spellcheck="false" autocapitalize="none" maxlength="512"></label>
-<div class="label"><label for="password">网站密码</label><button id="display">显示</button></div>
-<input id="password" type="password" autocomplete="new-password" spellcheck="false" maxlength="2048">
-<div class="split">
-<label>主密码<input id="master" type="password" autocomplete="new-password" placeholder="至少 16 个字符" maxlength="1024"></label>
-<label>确认主密码<input id="repeat" type="password" autocomplete="new-password" placeholder="再次输入" maxlength="1024"></label>
+<div id="source" hidden>
+  <label for="cipher">原密文</label>
+  <textarea rows="4" id="cipher" spellcheck="false" autocomplete="off" autocapitalize="none" placeholder="粘贴 ENC[…]、credentials 一行或一条完整配置"></textarea>
 </div>
-<label><input type="checkbox" id="private" checked>同时加密网站名称、网址和分类</label>
-<p id="privacy">仅输出密文。请使用独立的随机长口令，妥善离线备份。</p>
+<div id="key">
+  <label>主密码<input type="password" id="master" autocomplete="off" maxlength="1024" placeholder="输入密码本的主密码"></label>
+  <label id="confirmation">确认主密码<input type="password" id="repeat" autocomplete="off" maxlength="1024" placeholder="再次输入同一个主密码"></label>
+  <p id="hint">首次使用请设置至少 16 个字符的独立长口令。已有记录时可先解密一条，再沿用主密码新增。</p>
+</div>
+<p id="confirmed" hidden></p>
+<p id="legacy" hidden></p>
+<button class="primary" id="unlock" hidden>解密并编辑</button>
+<div id="editor">
+  <label>账号<input id="user" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="512" placeholder="邮箱、工号或用户名"></label>
+  <div class="label"><label for="password">网站密码</label><button id="display">显示</button></div>
+  <input id="password" aria-label="网站密码" type="password" autocomplete="new-password" spellcheck="false" maxlength="2048" placeholder="该网站的登录密码">
+  <button class="primary" id="make">生成密文</button>
+</div>
 <div id="result" role="status"></div>
-<div class="actions"><button id="make" class="primary">生成加密配置</button><button id="clear">全部清空</button></div>
+<div class="label">
+  <button id="clear">全部清空</button>
+  <button id="continue" hidden>沿用主密码新增</button>
+</div>
 </section>
 <section>
-<h2>YAML 配置</h2>
-<textarea id="output" aria-label="加密后的 YAML 配置" rows="11" readonly spellcheck="false" placeholder="生成后，在这里复制整条配置。"></textarea>
-<button class="primary" id="copy" disabled>复制配置</button>
+<h2>新密文</h2>
+<textarea id="output" aria-label="新密文" rows="6" readonly spellcheck="false" placeholder="生成后将显示 ENC[…]，仅包含加密后的账号与网站密码。"></textarea>
+<div class="actions">
+  <button class="primary" id="copy" disabled>复制密文</button>
+  <button class="secondary" id="copyLine" disabled>复制配置行</button>
+</div>
+<p id="copymsg" role="status"></p>
 <hr>
-<h2>如何更新密码本</h2>
-<ol>
-<li>将整段内容粘贴到 <code>_data/passwords.yml</code>。新增时另起一行，修改时替换原条目，删除时移除整条记录。点击账号卡片上的「#」可复制定位码，在配置文件中搜索。</li>
-<li>提交并推送到 <code>master</code>，等自动构建和发布完成。</li>
-<li>打开“我的密码本”，用刚才的主密码解锁。若更换主密码，需要重新生成每条记录。</li>
-</ol>
-<hr>
-<p>Git 历史会保留旧密文。请勿提交明文、主密码或截图。仅在获得单位许可后处理工作账号。</p>
+<div class="label"><h2>配置示例</h2><button id="template" class="secondary" disabled>复制带密文的模板</button></div>
+<pre>- name: "网站名称"
+  url: "https://example.org/"
+  category: "分类"
+  credentials: "ENC[…]"</pre>
+<p>在 <code>_data/passwords.yml</code> 中新增时，粘贴模板并修改前三项。更新时，只替换 <code>credentials</code> 引号中的整段密文。</p>
 </section>
 </div>
+<footer>本页仅在本机运行，闲置 5 分钟后清空。离开时请点击“全部清空”。主密码无法找回，请离线备份。仓库和历史版本公开，请勿填写敏感网址或提交明文凭据。</footer>
 </main>
 <script>
 'use strict';
 (() => {
 const utf8 = new TextEncoder();
-const aad = utf8.encode('InTron/credentials/v1');
-function parseSite(value) {
-  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || /[\s\\]/.test(value))
-    throw Error('请填写完整的 HTTPS 网址');
-  let site;
-  try { site = new URL(value); } catch { throw Error('网址格式不正确'); }
-  if (site.username || site.password) throw Error('网址中不能包含账号或密码');
-  return site;
-}
 async function keyFor(master, salt, usage) {
   const material = await crypto.subtle.importKey('raw', utf8.encode(master),
     'PBKDF2', false, ['deriveKey']);
@@ -122,110 +147,190 @@ async function keyFor(master, salt, usage) {
     name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 600000
   }, material, {name: 'AES-GCM', length: 256}, false, [usage]);
 }
+function aad(version) {
+  return utf8.encode('InTron/credentials/' + version);
+}
+async function decode(value, master) {
+  const match = typeof value === 'string' && value.length < 65536 &&
+    /^ENC\[(v[12])\.([A-Za-z0-9+/]{22}==)\.([A-Za-z0-9+/]{16})\.([A-Za-z0-9+/]+={0,2})\]$/.exec(value);
+  if (!match) throw Error('密文格式不正确，请复制完整的 ENC[…]。');
+  const [salt, iv, ciphertext] = match.slice(2).map(part =>
+    Uint8Array.from(atob(part), c => c.charCodeAt(0)));
+  const key = await keyFor(master, salt, 'decrypt');
+  const plain = await crypto.subtle.decrypt(
+    {name: 'AES-GCM', iv, additionalData: aad(match[1])}, key, ciphertext);
+  const payload = JSON.parse(new TextDecoder().decode(plain));
+  if (![payload.user,payload.password].every(v => typeof v === 'string' && v.length))
+    throw Error('密文中缺少账号或网站密码。');
+  return {payload, version: match[1], locator: match[2].slice(0,12)};
+}
+
 const encode = bytes => btoa(String.fromCharCode(...bytes));
-async function generate(data, master, conceal) {
-  const {name, url, category, user, password} = data;
-  if (!name || !category || !user.trim() || !password) throw Error('请填写网站名称、分类、账号和网站密码。');
-  const site = parseSite(url);
-  if (Array.from(master).length < 16 || !master.trim()) throw Error('主密码至少 16 个字符，建议使用独立随机长口令。');
-  if (master === password) throw Error('请使用与网站密码不同的主密码。');
+function extract(raw) {
+  const text = raw.trim();
+  const matches = text.match(/ENC\[[^\]\r\n]+\]/g);
+  if (matches?.length !== 1 || text.split('ENC[').length !== 2)
+    throw Error('请只粘贴一条完整密文。');
+  return matches[0];
+}
+async function generate(user,password,master) {
+  if (!user.trim() || !password) throw Error('请填写账号和网站密码。');
+  if (Array.from(master).length < 16 || !master.trim()) throw Error('主密码至少 16 个字符。');
+  if (master === password) throw Error('网站密码和主密码应当不同。');
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await keyFor(master,salt,'encrypt');
-  const payload = {user,password,origin:site.origin};
-  if (conceal) payload.site = {name,url,category};
   const encrypted = await crypto.subtle.encrypt(
-    {name:'AES-GCM',iv,additionalData:aad}, key, utf8.encode(JSON.stringify(payload)));
-  const credentials = 'ENC[v1.' + [salt,iv,new Uint8Array(encrypted)].map(encode).join('.') + ']';
-  const fields = conceal ? {credentials} : {name,url,category,credentials};
-  // Double quoted scalars preserve punctuation and YAML-looking strings.
-  return Object.entries(fields).map(([key,value],i) => (i ? '  ' : '- ')+key+': '+
-    JSON.stringify(value).replace(/[\u0085\u2028\u2029]/g,
-      ch => '\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'))).join('\n')+'\n';
+    {name:'AES-GCM', iv, additionalData:aad('v2')}, key,
+    utf8.encode(JSON.stringify({user,password})));
+  return 'ENC[v2.' + [salt,iv,new Uint8Array(encrypted)].map(encode).join('.') + ']';
 }
 
 const $ = id => document.getElementById(id);
 if (location.protocol !== 'file:' || !window.crypto?.subtle || window.top !== window.self) return;
 $('blocked').hidden = true;
 document.querySelector('.grid').hidden = false;
-const fields = [...document.querySelectorAll('input')];
-let generation = 0, timer;
+const inputIds = ['cipher','master','repeat','user','password'];
+const copyIds = ['copy','copyLine','template'];
+let sessionKey = '', generation = 0, idle, visibilityTimer, editing = false;
 function say(text,failed=false) {
   $('result').textContent = text;
   $('result').classList.toggle('error',failed);
 }
 function mask() {
+  clearTimeout(visibilityTimer);
   $('password').type = 'password';
   $('display').textContent = '显示';
 }
-function reset() {
-  ++generation;
-  clearTimeout(timer);
-  for (const field of fields) if (field.type !== 'checkbox') field.value = '';
-  $('private').checked = true;
+function output(value='') {
+  $('output').value = value;
+  $('copymsg').textContent = '';
+  for (const id of copyIds) $(id).disabled = !value;
+}
+function busy(working) {
+  for (const id of [...inputIds,'make','unlock','continue']) $(id).disabled = working;
+}
+function layout() {
+  $('new').setAttribute('aria-pressed', String(!editing));
+  $('edit').setAttribute('aria-pressed', String(editing));
+  $('source').hidden = $('unlock').hidden = !editing || !!sessionKey;
+  $('confirmation').hidden = $('hint').hidden = editing;
+  $('key').hidden = !!sessionKey;
+  $('editor').hidden = editing && !sessionKey;
+  $('confirmed').hidden = $('continue').hidden = !sessionKey;
+  $('confirmed').textContent = editing ? '已解密，修改后将沿用原主密码。' : '本次新增沿用当前主密码。';
+  $('make').textContent = editing ? '重新加密' : '生成密文';
+}
+function reset(edit=false,keepKey=false) {
+  generation++;
+  editing = edit;
+  if (!keepKey) sessionKey = '';
+  busy(false);
+  for (const id of inputIds) $(id).value = '';
   mask();
-  refresh();
-}
-function refresh() {
-  ++generation;
-  $('make').disabled = false;
-  $('make').textContent = '生成加密配置';
-  $('output').value = '';
-  $('copy').disabled = true;
+  output();
   say('');
-  $('privacy').classList.toggle('warn',!$('private').checked);
-  $('privacy').textContent = $('private').checked ?
-    '仅输出密文。请使用独立的随机长口令，妥善离线备份。' :
-    '名称、网址和分类将公开。请勿填写内部地址、带令牌的链接或其他敏感信息。';
+  $('legacy').textContent = '';
+  $('legacy').hidden = true;
+  layout();
+  restartTimer();
 }
-fields.forEach(f => f.addEventListener('input',refresh));
-$('clear').onclick = reset;
+function restartTimer() {
+  clearTimeout(idle);
+  idle = setTimeout(() => reset(),300000);
+}
+$('new').onclick = () => { if (editing) reset(); };
+$('edit').onclick = () => { if (!editing || sessionKey) reset(true); };
+$('clear').onclick = () => reset(editing);
+$('continue').onclick = () => { if (sessionKey) { reset(false,true); $('user').focus(); } };
 $('display').onclick = () => {
   if ($('password').type === 'text') return mask();
   $('password').type = 'text';
   $('display').textContent = '隐藏';
-  setTimeout(mask,15000);
+  visibilityTimer = setTimeout(mask,15000);
+};
+for (const id of inputIds) $(id).addEventListener('input',() => { output(); say(''); });
+$('unlock').onclick = async () => {
+  const master = $('master').value;
+  if (!master) return say('请输入加密时使用的主密码。',true);
+  const attempt = ++generation;
+  busy(true);
+  say('正在本机解密…');
+  try {
+    const {payload,version} = await decode(extract($('cipher').value),master);
+    if (attempt !== generation) return;
+    sessionKey = master;
+    $('master').value = $('cipher').value = '';
+    $('user').value = payload.user;
+    $('password').value = payload.password;
+    if (version === 'v1' && payload.site) {
+      const {name,url,category} = payload.site;
+      $('legacy').textContent = '旧版整条加密记录。转为新版时请手动填写以下三项，提交后它们会公开。\n'+
+        [name,url,category].join('\n');
+      $('legacy').hidden = false;
+    }
+    mask();
+    layout();
+    say('');
+  } catch (e) {
+    if (attempt === generation) {
+      $('master').value = '';
+      say(e instanceof DOMException ? '主密码不正确或密文已损坏。' : e.message,true);
+    }
+  } finally { if (attempt === generation) busy(false); }
 };
 $('make').onclick = async () => {
-  refresh();
-  const attempt = generation;
-  if ($('master').value !== $('repeat').value) return say('两次主密码不一致。',true);
-  $('make').disabled = true;
-  $('make').textContent = '正在本机加密…';
+  const master = sessionKey || $('master').value;
+  if (!sessionKey && master !== $('repeat').value) return say('两次输入的主密码不同。',true);
+  if (editing && !sessionKey) return;
+  const attempt = ++generation;
+  busy(true);
+  output();
+  say('正在本机加密…');
   try {
-    const data = {name:$('name').value.trim(),url:$('url').value.trim(),category:$('category').value.trim(),
-      user:$('user').value,password:$('password').value};
-    const result = await generate(data,$('master').value,$('private').checked);
+    const value = await generate($('user').value,$('password').value,master);
     if (attempt !== generation) return;
-    $('output').value = result;
-    $('copy').disabled = false;
-    $('password').value = $('master').value = $('repeat').value = '';
+    sessionKey = master;
+    $('master').value = $('repeat').value = '';
     mask();
-    say('配置已生成，密码输入框已清空。');
+    layout();
+    output(value);
+    say('已生成新密文。复制后请清空，或继续新增。');
   } catch (e) {
-    if (attempt === generation) say(e instanceof DOMException ? '加密失败，请更换浏览器重试。' : e.message,true);
-  } finally {
-    if (attempt === generation) {
-      $('make').disabled = false;
-      $('make').textContent = '生成加密配置';
-    }
-  }
+    if (attempt === generation) say(e instanceof DOMException ? '加密失败，请检查浏览器设置。' : e.message,true);
+  } finally { if (attempt === generation) busy(false); }
 };
-$('copy').onclick = async () => {
+async function copy(mode) {
+  const token = $('output').value;
+  if (!token) return;
+  const line = '  credentials: "'+token+'"';
+  const text = mode === 'copy' ? token : mode === 'copyLine' ? line :
+    '- name: "网站名称"\n  url: "https://example.org/"\n  category: "分类"\n'+line+'\n';
+  const attempt = generation;
   let ok = false;
-  try { await navigator.clipboard.writeText($('output').value); ok = true; }
+  try { await navigator.clipboard.writeText(text); ok = true; }
   catch {
-    $('output').focus();
-    $('output').select();
+    if (attempt !== generation) return;
+    const temp = document.createElement('textarea');
+    temp.value = text;
+    temp.readOnly = true;
+    temp.style.cssText = 'position:fixed;top:0;opacity:0';
+    document.body.append(temp);
+    temp.select();
+    temp.setSelectionRange(0,text.length);
     try { ok = document.execCommand('copy'); } catch {}
+    temp.remove();
   }
-  say(ok ? '已复制，请粘贴到 passwords.yml。' : '已选中配置，请手动复制。', !ok);
-};
-document.addEventListener('visibilitychange', () => { if (document.hidden) mask(); });
-window.addEventListener('pagehide',reset);
-for (const event of ['input','pointerdown','keydown']) {
-  document.addEventListener(event,() => { clearTimeout(timer); timer = setTimeout(reset,300000); });
+  if (attempt !== generation) return;
+  if (!ok) { $('output').focus(); $('output').select(); }
+  $('copymsg').textContent = ok ? (mode === 'template' ? '已复制模板，请修改前三项。' :
+    mode === 'copyLine' ? '已复制 credentials 配置行。' : '已复制密文。') : '复制受限，已选中密文，请手动复制。';
 }
+for (const id of copyIds) $(id).onclick = () => copy(id);
+document.addEventListener('visibilitychange', () => { if (document.hidden) mask(); });
+window.addEventListener('pagehide',() => reset());
+window.addEventListener('pageshow',e => { if (e.persisted) reset(); });
+for (const event of ['input','pointerdown','keydown']) document.addEventListener(event,restartTimer);
 reset();
 })();
 </script>

@@ -15,39 +15,57 @@ function load(source, boundary, fn) {
   return runInNewContext(body + 'return '+fn+';})();',api);
 }
 const generate = load(script, 'const $ = id', 'generate');
+const decode = load(script, 'const $ = id', 'decode');
+const extract = load(script, 'const $ = id', 'extract');
 const openRow = load(reader, 'const $ = q', 'openRow');
 const secret = randomUUID();
-const data = {
-  name: '测试 # : <&>', user: 'user + 中文', password: ' 🎉 &<> "x"\t ',
-  url: 'https://example.org/path?a=1&b=2', category: '研究'
-};
-function parse(text) {
-  return Object.fromEntries(text.trimEnd().split('\n').map(line => {
-    const [,key,value] = /^[- ] (\w+): (.+)$/.exec(line);
-    return [key,JSON.parse(value)];
-  }));
-}
-for (const hidden of [false,true]) {
-  const yaml = await generate(data, secret, hidden);
-  for (const part of [data.user, data.password.trim(),secret]) assert.ok(!yaml.includes(part));
-  assert.equal(yaml.includes(data.url),!hidden);
-  const row = parse(yaml);
-  assert.notEqual(row.credentials,parse(await generate(data,secret,hidden)).credentials);
-  const value = await openRow(row, secret);
-  assert.equal(value.user,data.user);
-  assert.equal(value.password,data.password);
-  assert.equal(value.site.href,data.url);
-  assert.equal(value.name,data.name);
-  assert.equal(value.category,data.category);
-  assert.ok(yaml.includes(value.locator) && value.locator.length === 12);
-  assert.equal(value.verified,true);
-  await assert.rejects(openRow(row,randomUUID()));
-  const pieces = row.credentials.split('.');
-  pieces[3] = (pieces[3].startsWith('a')?'b':'a')+pieces[3].slice(1);
-  await assert.rejects(openRow({...row,credentials:pieces.join('.')},secret));
-  if (!hidden) assert.equal((await openRow({...row,url:'https://other.example/'},secret)).verified,false);
-}
-await assert.rejects(generate(data,'short',true));
-await assert.rejects(generate({...data,url:'javascript:void(0)'},secret,true));
+const data = {name:'研究 # <&>',category:'办公',url:'https://example.org/test?a=1&b=2'};
+const account = ' demo + 中文 ', pw = ' 🎉 &<> "x"\t ';
+const token = await generate(account,pw,secret);
+const row = {...data, credentials:token};
+for (const part of [account,pw,secret,...Object.values(data)]) assert.ok(!token.includes(part));
+assert.notEqual(token,await generate(account,pw,secret));
+assert.deepEqual(JSON.parse(JSON.stringify((await decode(token,secret)).payload)), {user:account,password:pw});
+for (const val of [token, '"'+token+'"', '  credentials: "'+token+'"', '- name: abc\n  credentials: '+token])
+  assert.equal(extract(val),token);
+assert.throws(()=>extract(token+'\n'+token));
+assert.throws(()=>extract('ENC[abc'));
+const opened = await openRow(row,secret);
+assert.equal(opened.name,data.name);
+assert.equal(opened.user,account);
+assert.equal(opened.password,pw);
+assert.equal(opened.category,data.category);
+assert.equal(opened.site.href,data.url);
+assert.ok(token.includes(opened.locator) && opened.locator.length === 12);
+const changed = await openRow({...row,name:'新名称',url:'https://new.example/',category:'测试'},secret);
+assert.equal(changed.name,'新名称');
+assert.equal(changed.category,'测试');
+assert.ok(changed.canOpen && changed.site.host==='new.example');
+assert.equal((await openRow({...row,url:'javascript:void(0)'},secret)).canOpen,false);
+await assert.rejects(openRow(row,randomUUID()));
+await assert.rejects(decode(token.replace('v2.','v1.'),secret));
+const parts = token.split('.');
+parts[3] = (parts[3].startsWith('a')?'b':'a')+parts[3].slice(1);
+await assert.rejects(openRow({...row,credentials:parts.join('.')},secret));
+await assert.rejects(generate(account,pw,'short'));
 await assert.rejects(openRow({credentials:'invalid'},secret));
-console.log('Vault round trip, randomized encryption, authentication, URLs and CSP passed');
+
+// Independently synthesize records from both v1 modes using Node's crypto API.
+const {createCipheriv, pbkdf2Sync, randomBytes} = await import('node:crypto');
+for (const conceal of [true,false]) {
+  const salt = randomBytes(16), iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm',pbkdf2Sync(secret,salt,600000,32,'sha256'),iv);
+  cipher.setAAD(Buffer.from('InTron/credentials/v1'));
+  const payload = {user:account,password:pw,origin:'https://example.org'};
+  if (conceal) payload.site=data;
+  const bytes = Buffer.concat([cipher.update(JSON.stringify(payload),'utf8'),cipher.final(),cipher.getAuthTag()]);
+  const credentials = 'ENC[v1.'+[salt,iv,bytes].map(b=>b.toString('base64')).join('.')+']';
+  const old = conceal ? {credentials} : {...data,credentials};
+  const item = await openRow(old,secret);
+  assert.ok(item.canOpen && item.name===data.name && item.password===pw);
+  if (!conceal) assert.equal((await openRow({...old,url:'https://other.example/'},secret)).canOpen,false);
+  const decoded = (await decode(credentials,secret)).payload;
+  const replacement = await generate(decoded.user,'new-'+decoded.password,secret);
+  assert.equal((await openRow({...data,credentials:replacement},secret)).password,'new-'+pw);
+}
+console.log('Vault v2, v1 compatibility, editable metadata, CSP and authenticated round trips passed.');

@@ -44,7 +44,13 @@ async function openRow(row, master) {
   const category = String(meta.category ?? '').trim() || '未分类';
   // v1 bound a site's origin. v2 metadata is intentionally editable and public.
   const canOpen = !!site && (version === 'v2' || site.origin === payload.origin);
-  return {name, site, category, user, password, locator, canOpen};
+  // Copy the configured text, including its path and query, without changing navigation rules.
+  const url = typeof meta.url === 'string' ? meta.url.trim() : '';
+  return {name, site, url, category, user, password, locator, canOpen};
+}
+
+function recordText({name, url, user, password}) {
+  return ['名称：'+name, '网址：'+url, '账号：'+user, '密码：'+password].join('\n');
 }
 
 const $ = q => document.querySelector(q);
@@ -110,7 +116,9 @@ function makeCard(item, index) {
     '<div class="row"><span class="label">账号</span><span class="value"></span><div class="controls">'+
     action('复制账号','copy')+'</div></div>'+
     '<div class="row"><span class="label">密码</span><span class="value password dots">••••••••</span>'+
-    '<div class="controls">'+action('显示密码','eye')+action('复制密码','copy')+'</div></div>';
+    '<div class="controls">'+action('显示密码','eye')+action('复制密码','copy')+'</div></div>'+
+    '<button type="button" class="copy-record" title="复制名称、网址、账号和明文密码">'+
+    icon('copy')+'复制整条<span>含明文密码</span></button>';
   const logo = card.querySelector('.logo');
   logo.style.color = color;
   logo.style.backgroundColor = color+'16';
@@ -180,6 +188,7 @@ $('#cards').onclick = async e => {
   const b = e.target.closest('button');
   if (!b) return;
   const card = b.closest('article'), data = items[Number(card.dataset.i)];
+  if (!data || $('#vault').hidden) return;
   if (b.title === '隐藏密码') return mask(b);
   if (b.title === '显示密码') {
     const field = card.querySelector('.password');
@@ -195,6 +204,11 @@ $('#cards').onclick = async e => {
   if (b.classList.contains('locator')) {
     const ok = await copy(data.locator);
     if (b.isConnected) tip(ok ? '已复制定位码，可在 YAML 中查找' : '定位码 '+data.locator);
+    return;
+  }
+  if (b.classList.contains('copy-record')) {
+    const ok = await copy(recordText(data));
+    if (b.isConnected) tip(ok ? '已复制整条，含明文密码' : '复制失败，请允许访问剪贴板');
     return;
   }
   const account = b.title === '复制账号';

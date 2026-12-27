@@ -147,3 +147,14 @@ article{padding:17px 18px 11px}
 
 .caption .locator{margin-right:-11px;color:#71819a}
 .caption .locator:hover{color:var(--blue)}
+
+.copy-record{
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  width:100%;min-height:40px;margin-top:9px;
+  border-radius:9px;background:#f0f4ff;color:#2854c9;font-size:14px;font-weight:550
+}
+.copy-record svg{width:16px;height:16px}
+.copy-record span{font-size:13px;font-weight:400;color:#596984}
+.copy-record:hover{background:#e4ecff}
+.copy-record:active{background:#d9e5ff}
+@media(max-width:730px){.copy-record{min-height:44px}}

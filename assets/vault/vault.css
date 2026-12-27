@@ -49,6 +49,7 @@ article:hover{border-color:#c0cff4;box-shadow:0 5px 14px rgba(27,49,86,.055)}
 .caption div:nth-child(2){min-width:0;flex:1}
 h2{font-size:17px;font-weight:650;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .caption p{color:var(--weak);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.http-warning{color:#924600;background:#fff3dd;border-radius:4px;padding:0 4px;margin-right:6px;font-size:12px}
 .logo{width:47px;height:47px;border-radius:13px;justify-content:center;flex-shrink:0}
 .logo svg{width:34px;height:34px;stroke:none;fill:currentColor}
 .open,.icon{justify-content:center;color:#71819a;width:34px;height:34px;border-radius:8px;flex:none}

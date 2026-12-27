@@ -1,10 +1,17 @@
 'use strict';
 (() => {
 function parseSite(value) {
-  if (typeof value !== 'string' || !/^https?:\/\/[^/?#]/i.test(value) || /[\s\\\u0000-\u001f\u007f]/.test(value))
-    throw Error('请填写完整的 HTTP 或 HTTPS 网址');
+  if (typeof value !== 'string' || /[\s\\\u0000-\u001f\u007f]/.test(value))
+    throw Error('网址格式不正确');
+  // Treat a bare host (including host:port) as HTTPS, never as a relative path.
+  const prefix = value.match(/^(?:https?:)?\/\//i)?.[0] ?? '';
+  const rest = value.slice(prefix.length);
+  const authority = rest.split(/[/?#]/, 1)[0];
+  if (authority === '.' || authority === '..' || !/^(?:\[[^\]]+\]|[^:@]+)(?::\d+)?$/.test(authority))
+    throw Error('请填写域名、IP 地址或 HTTP(S) 网址');
+  const target = !prefix || prefix === '//' ? 'https://' + rest : value;
   let site;
-  try { site = new URL(value); } catch { throw Error('网址格式不正确'); }
+  try { site = new URL(target); } catch { throw Error('网址格式不正确'); }
   if (site.username || site.password) throw Error('网址中不能包含账号或密码');
   return site;
 }
@@ -128,7 +135,7 @@ function makeCard(item, index) {
   card.querySelector('h2').title = name;
   const address = card.querySelector('p');
   const http = canOpen && site.protocol === 'http:';
-  address.textContent = canOpen ? site.host : site ? '旧版地址已更改，跳转已停用' : '请配置 HTTP 或 HTTPS 网址';
+  address.textContent = canOpen ? site.host : site ? '旧版地址已更改，跳转已停用' : '请配置有效网址';
   if (http) {
     const label = document.createElement('span');
     label.className = 'http-warning';
